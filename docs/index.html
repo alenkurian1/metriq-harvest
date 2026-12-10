@@ -1,0 +1,167 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>metriq-harvest | Preflight QA & Drift Validator</title>
+  <style>
+    :root { --bg:#0b1020; --panel:#131a2e; --border:#263252; --text:#e7ecf8; --muted:#9aa7c7; --accent:#5eead4; --pass:#22c55e; --warn:#f59e0b; --fail:#ef4444; }
+    * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--text); padding:28px; }
+    .container { max-width:1120px; margin:0 auto; }
+    header { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:16px; margin-bottom:22px; flex-wrap:wrap; gap:12px; }
+    .badge-title { display:inline-flex; align-items:center; gap:10px; }
+    .pill { background:rgba(94,234,212,0.14); color:var(--accent); border:1px solid rgba(94,234,212,0.35); padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; }
+    h1 { margin:0; font-size:24px; }
+    p.sub { margin:6px 0 0; color:var(--muted); font-size:14px; }
+    a.gh { color:var(--accent); text-decoration:none; font-size:14px; font-weight:600; border:1px solid var(--border); padding:8px 14px; border-radius:8px; background:var(--panel); }
+    .grid { display:grid; grid-template-columns:1.05fr 0.95fr; gap:20px; }
+    @media (max-width:860px) { .grid { grid-template-columns:1fr; } }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:18px; }
+    .card h2 { margin:0 0 12px; font-size:16px; display:flex; justify-content:space-between; align-items:center; }
+    .presets { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+    button { cursor:pointer; border-radius:8px; border:1px solid var(--border); background:#1c2642; color:var(--text); padding:8px 12px; font-size:13px; font-weight:600; }
+    button:hover { border-color:var(--accent); }
+    button.primary { background:var(--accent); color:#06121e; border-color:var(--accent); }
+    textarea { width:100%; height:260px; background:#080d1a; color:#c4f1f9; border:1px solid var(--border); border-radius:8px; padding:12px; font-family:Consolas,monospace; font-size:12.5px; }
+    .controls { display:grid; grid-template-columns:1.3fr 0.7fr 1fr; gap:10px; margin-top:12px; }
+    label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+    input, select { width:100%; background:#080d1a; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:8px; font-size:13px; }
+    .metrics { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px; }
+    .metric-box { background:#080d1a; border:1px solid var(--border); border-radius:10px; padding:12px; }
+    .metric-box .k { font-size:11.5px; color:var(--muted); text-transform:uppercase; }
+    .metric-box .v { font-size:20px; font-weight:700; margin-top:4px; }
+    .status-PASS { color:var(--pass); }
+    .status-FAIL { color:var(--fail); }
+    .issue-list { display:flex; flex-direction:column; gap:8px; }
+    .issue { padding:10px 12px; border-radius:8px; font-size:13px; border-left:4px solid; background:#080d1a; }
+    .issue.ERROR { border-color:var(--fail); }
+    .issue.WARNING { border-color:var(--warn); }
+    .issue.CLEAN { border-color:var(--pass); color:#bbf7d0; }
+    .code-tag { font-family:Consolas,monospace; font-weight:700; margin-right:6px; }
+    footer { margin-top:22px; color:var(--muted); font-size:12.5px; text-align:center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="badge-title">
+          <h1>metriq-harvest</h1>
+          <span class="pill">v0.1.0 Preflight Playground</span>
+        </div>
+        <p class="sub">Pre-submission schema, provenance, and calibration-drift QA for Unitary Foundation's <strong>metriq-gym</strong> &amp; <strong>metriq-data</strong></p>
+      </div>
+      <a class="gh" href="https://github.com/alenkurian1/metriq-harvest" target="_blank">View GitHub Repository &rarr;</a>
+    </header>
+    <div class="grid">
+      <div class="card">
+        <h2><span>1. Benchmark Payload (metriq-gym / flat JSON)</span></h2>
+        <div class="presets">
+          <button onclick="loadPreset('valid')">Load Valid WIT (metriq-gym)</button>
+          <button onclick="loadPreset('drift')">Load Drifted QV (Warnings)</button>
+          <button onclick="loadPreset('broken')">Load Missing Provenance (Error)</button>
+        </div>
+        <textarea id="jsonInput" spellcheck="false"></textarea>
+        <div class="controls">
+          <div><label>Historical Baseline Series</label><input id="baselineInput" value="0.994, 0.995, 0.997, 0.996" /></div>
+          <div><label>Ref Device Value</label><input id="refInput" type="number" step="any" value="0.85" /></div>
+          <div>
+            <label>Metric Direction</label>
+            <select id="dirInput">
+              <option value="higher-is-better">higher-is-better</option>
+              <option value="lower-is-better">lower-is-better</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:14px; display:flex; justify-content:flex-end;">
+          <button class="primary" onclick="runValidation()">Run Preflight QA Check</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2><span>2. Preflight Diagnostic Report</span><span id="flavorTag" class="pill">format: metriq-gym</span></h2>
+        <div class="metrics">
+          <div class="metric-box"><div class="k">PR Gate Status</div><div id="statusVal" class="v status-PASS">PASS</div></div>
+          <div class="metric-box"><div class="k">Metriq-Score Preview</div><div id="scoreVal" class="v">117.22</div></div>
+          <div class="metric-box"><div class="k">Drift Z-Score</div><div id="zVal" class="v">+0.75</div></div>
+        </div>
+        <div id="issuesBox" class="issue-list"></div>
+      </div>
+    </div>
+    <footer>Open-source MIT prototype by Alen Kurian &bull; Companion web preview for <code>pip install metriq-harvest</code> CLI &amp; GitHub Action</footer>
+  </div>
+  <script>
+    const PRESETS = {
+      valid: {
+        baseline: "0.994, 0.995, 0.997, 0.996", ref: "0.85",
+        json: { app_version:"0.6.0", job_type:"WIT", params:{num_qubits:7, shots:4096}, platform:{provider:"local", device:"aer_simulator", device_metadata:{num_qubits:31, simulator:true, version:"0.17.2"}}, results:{expectation_value:{value:0.99633789, uncertainty:0.00066738}} }
+      },
+      drift: {
+        baseline: "0.71, 0.72, 0.70, 0.73", ref: "0.70",
+        json: { app_version:"0.6.0", job_type:"Quantum Volume", platform:{provider:"ibm", device:"ibm_fez"}, results:{heavy_output_probability:{value:0.31}} }
+      },
+      broken: {
+        baseline: "0.004, 0.0042, 0.0039, 0.0041", ref: "0.005",
+        json: { benchmark_name:"RB", metric_name:"epg", value:0.004, provenance:{provider:"ionq"} }
+      }
+    };
+    function loadPreset(n){ const p=PRESETS[n]; document.getElementById("jsonInput").value=JSON.stringify(p.json,null,2); document.getElementById("baselineInput").value=p.baseline; document.getElementById("refInput").value=p.ref; runValidation(); }
+    function computeZ(v,s){ if(s.length<3)return null; const m=s.reduce((a,b)=>a+b,0)/s.length; const sd=Math.sqrt(s.reduce((a,x)=>a+Math.pow(x-m,2),0)/s.length); return sd===0?(v===m?0:Infinity):(v-m)/sd; }
+    function runValidation(){
+      const issues=[]; let payload;
+      try { payload=JSON.parse(document.getElementById("jsonInput").value); }
+      catch(e){ renderReport("unknown",[{code:"MH000",severity:"ERROR",message:"Invalid JSON: "+e.message}],null,null); return; }
+      const isGym=("job_type" in payload)||("platform" in payload)||("results" in payload);
+      const flavor=isGym?"metriq-gym":"flat-metric"; let primary=null;
+      if(isGym){
+        ["app_version","job_type"].forEach(k=>{ if(!payload[k]) issues.push({code:"MH001",severity:"ERROR",message:`Missing field: '${k}'`}); });
+        const pl=payload.platform;
+        if(!pl||typeof pl!=="object") issues.push({code:"MH002",severity:"ERROR",message:"Missing 'platform' object"});
+        else {
+          ["provider","device"].forEach(k=>{ if(!pl[k]) issues.push({code:"MH003",severity:"ERROR",message:`Missing '${k}'`}); });
+          if(!pl.device_metadata) issues.push({code:"MH103",severity:"WARNING",message:"Missing 'platform.device_metadata'"});
+        }
+        if(!payload.params) issues.push({code:"MH104",severity:"WARNING",message:"Missing 'params' reproducibility block"});
+        const res=payload.results;
+        if(!res||typeof res!=="object"||!Object.keys(res).length) issues.push({code:"MH001",severity:"ERROR",message:"Missing 'results' block"});
+        else for(const [mk,mo] of Object.entries(res)){
+          if(mo&&typeof mo==="object"){
+            if(typeof mo.value!=="number") issues.push({code:"MH001",severity:"ERROR",message:`'${mk}' lacks numeric value`});
+            else if(primary===null) primary=mo.value;
+            if(mo.uncertainty===undefined||mo.uncertainty===null) issues.push({code:"MH101",severity:"WARNING",message:`'${mk}' lacks uncertainty`});
+          }
+        }
+      } else {
+        ["benchmark_name","metric_name","value"].forEach(k=>{ if(!payload[k]&&payload[k]!==0) issues.push({code:"MH001",severity:"ERROR",message:`Missing '${k}'`}); });
+        const pr=payload.provenance;
+        if(!pr||typeof pr!=="object") issues.push({code:"MH002",severity:"ERROR",message:"Missing 'provenance'"});
+        else ["provider","device","timestamp_utc","shots"].forEach(k=>{ if(!pr[k]) issues.push({code:"MH003",severity:"ERROR",message:`Missing provenance '${k}'`}); });
+        if(payload.uncertainty===undefined||payload.uncertainty===null) issues.push({code:"MH101",severity:"WARNING",message:"Missing 'uncertainty'"});
+        if(typeof payload.value==="number") primary=payload.value;
+      }
+      const series=document.getElementById("baselineInput").value.split(",").map(s=>parseFloat(s.trim())).filter(n=>!isNaN(n));
+      const refVal=parseFloat(document.getElementById("refInput").value);
+      const dir=document.getElementById("dirInput").value;
+      let z=null;
+      if(primary!==null&&series.length>=3){
+        z=computeZ(primary,series);
+        if(z!==null&&Math.abs(z)>3.0) issues.push({code:"MH102",severity:"WARNING",message:`Calibration drift outlier: value=${primary} has |z|=${Math.abs(z).toFixed(2)} > 3.0`});
+      }
+      let score=null;
+      if(primary!==null&&!isNaN(refVal)&&refVal>0&&primary>0) score=dir==="lower-is-better"?(refVal/primary)*100:(primary/refVal)*100;
+      renderReport(flavor,issues,score,z);
+    }
+    function renderReport(flavor,issues,score,z){
+      document.getElementById("flavorTag").textContent="format: "+flavor;
+      const passed=!issues.some(i=>i.severity==="ERROR");
+      const st=document.getElementById("statusVal"); st.textContent=passed?"PASS":"FAIL"; st.className="v status-"+(passed?"PASS":"FAIL");
+      document.getElementById("scoreVal").textContent=score!==null?score.toFixed(2):"—";
+      document.getElementById("zVal").textContent=z!==null?(z>=0?"+":"")+z.toFixed(2):"—";
+      const box=document.getElementById("issuesBox"); box.innerHTML="";
+      if(!issues.length){ box.innerHTML=`<div class="issue CLEAN"><span class="code-tag">[CLEAN]</span>All schema, provenance, uncertainty, and drift checks passed. Ready for metriq-data PR.</div>`; return; }
+      issues.forEach(i=>{ const d=document.createElement("div"); d.className="issue "+i.severity; d.innerHTML=`<span class="code-tag">[${i.severity} ${i.code}]</span>${i.message}`; box.appendChild(d); });
+    }
+    loadPreset("valid");
+  </script>
+</body>
+</html>
