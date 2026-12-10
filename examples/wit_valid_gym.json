@@ -1,0 +1,13 @@
+﻿{
+  "app_version": "0.6.0",
+  "job_type": "WIT",
+  "params": { "num_qubits": 7, "shots": 4096 },
+  "platform": {
+    "provider": "local",
+    "device": "aer_simulator",
+    "device_metadata": { "num_qubits": 31, "simulator": true, "version": "0.17.2" }
+  },
+  "results": {
+    "expectation_value": { "value": 0.99633789, "uncertainty": 0.00066738 }
+  }
+}

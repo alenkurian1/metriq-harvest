@@ -1,0 +1,8 @@
+﻿{
+  "app_version": "0.6.0",
+  "job_type": "Quantum Volume",
+  "platform": { "provider": "ibm", "device": "ibm_fez" },
+  "results": {
+    "heavy_output_probability": { "value": 0.31 }
+  }
+}
