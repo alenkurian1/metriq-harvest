@@ -1,4 +1,4 @@
-﻿from metriq_harvest.validator import (
+from metriq_harvest.validator import (
     ValidationIssue,
     ValidationReport,
     compute_metriq_score,

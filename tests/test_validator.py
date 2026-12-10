@@ -1,4 +1,4 @@
-﻿import unittest
+import unittest
 from metriq_harvest.validator import compute_metriq_score, validate_submission
 
 

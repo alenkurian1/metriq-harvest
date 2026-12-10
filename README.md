@@ -1,4 +1,4 @@
-﻿# metriq-harvest
+# metriq-harvest
 
 Preflight schema, provenance, and calibration-drift QA toolkit for Unitary Foundation's Metriq ecosystem (metriq-gym and metriq-data).
 

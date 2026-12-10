@@ -1,4 +1,4 @@
-﻿{
+{
   "app_version": "0.6.0",
   "job_type": "Quantum Volume",
   "platform": { "provider": "ibm", "device": "ibm_fez" },
